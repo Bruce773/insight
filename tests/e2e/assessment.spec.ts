@@ -26,7 +26,9 @@ async function openTimeline(page: Page) {
 }
 
 async function openEditor(page: Page) {
-  await page.getByRole("button", { name: /Manually Build My Plan/i }).click();
+  const manual = page.getByRole("button", { name: /Manually Build My Plan/i });
+  if (await manual.isVisible()) await manual.click();
+  await expect(page.getByRole("heading", { name: "Your roadmap", exact: true })).toBeVisible();
 }
 
 async function openSkillIdeas(page: Page) {
@@ -260,6 +262,11 @@ test("the new planner leads the page while supporting details stay accessible", 
   const second = await cards.last().boundingBox();
   if (!first || !second) throw new Error("Mobile plan choices are not visible.");
   expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+  await page.getByRole("button", { name: /Generate My Plan/i }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("button", { name: /Manually Build My Plan/i }).click();
+  await expect(page.getByText("Add a step manually")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Generate steps with AI" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -719,12 +726,12 @@ test("roadmap suggestions are selective and accepted work survives input changes
   await page.getByText("Skills to prioritize").click();
   await page.getByRole("button", { name: "Move Synthetic skill B up" }).click();
   await expect(page.getByText("#1 Synthetic skill B")).toBeVisible();
-  await page.getByRole("button", { name: "Generate more steps" }).click();
+  await page.getByRole("button", { name: "Generate steps with AI" }).click();
   await page.getByRole("button", { name: /Download & generate|Generate steps from my profile/ }).click();
   await page.getByRole("button", { name: "Select Synthetic first action" }).click();
   await page.getByRole("button", { name: "Add 1 step to my roadmap →" }).click();
   await expect(page.locator(".roadmap-step-toggle")).toContainText("Synthetic first action");
-  await page.getByRole("button", { name: "Generate more steps" }).click();
+  await page.getByRole("button", { name: "Generate steps with AI" }).click();
   await expect(page.getByText("Synthetic first action", { exact: true })).not.toBeVisible();
   await expect(page.getByRole("button", { name: "Select Synthetic second action" })).toBeVisible();
   await page.getByRole("button", { name: "Select Synthetic second action" }).click();
@@ -749,7 +756,7 @@ test("roadmap suggestions are selective and accepted work survives input changes
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test("changing the roadmap during generation rejects stale suggestions", async ({ page }) => {
+test("opening another saved plan cancels generation and shows that plan", async ({ page }) => {
   const plan = {
     version: 1, aspiration: "Synthetic aspiration", horizon: "", occupation: null, ratings: {}, action: "",
     duration: { amount: 6, unit: "months" },
@@ -765,7 +772,7 @@ test("changing the roadmap during generation rejects stale suggestions", async (
         })), { once: true });
         document.documentElement.dataset.workerStarted = "true";
       }
-      terminate() {}
+      terminate() { document.documentElement.dataset.workerTerminated = "true"; }
     } });
   });
   await page.route("**/api/auth/session", (route) => route.fulfill({ json: { user: { id: "test-user" } } }));
@@ -779,12 +786,14 @@ test("changing the roadmap during generation rejects stale suggestions", async (
   await page.getByRole("button", { name: "Your plan" }).click();
   await page.getByText("Saved plans and account").click();
   await page.getByRole("button", { name: /open plan/i }).first().click();
-  await page.getByRole("button", { name: /Generate My Plan/i }).click();
+  await page.getByRole("button", { name: "Generate steps with AI" }).click();
   await page.getByRole("button", { name: /Download & generate|Generate steps from my profile/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-worker-started", "true");
   await page.getByRole("button", { name: /open plan/i }).nth(1).click();
+  await expect(page.locator("html")).toHaveAttribute("data-worker-terminated", "true");
   await page.evaluate(() => window.dispatchEvent(new Event("test-roadmap-complete")));
-  await expect(page.getByRole("alert").filter({ hasText: "roadmap changed during generation" })).toBeVisible();
+  await expect(page.locator(".roadmap-step-toggle")).toContainText("Saved action");
+  await expect(page.getByRole("button", { name: "Generate steps with AI" })).toBeVisible();
   await expect(page.getByText("Stale action")).not.toBeVisible();
 });
 
@@ -815,7 +824,7 @@ test("step cards edit, expand, reorder, and retain notes after reload", async ({
   await expect(titles.first()).toHaveText("First step");
   await page.getByRole("button", { name: "Edit First step" }).click();
   await page.getByLabel("Step title").fill("Updated step");
-  await page.getByLabel("When (months)").first().fill("4");
+  await cards.first().getByLabel("When (months)").fill("4");
   await page.getByLabel("Notes").fill("First line\nSecond line");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(titles.first()).toHaveText("Updated step");
@@ -999,10 +1008,10 @@ test("the new planner works end to end on a narrow phone, including export and s
 test("mobile generation reviews only new steps and keeps existing steps", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.addInitScript(() => {
-    localStorage.setItem("insight-guest-plan", JSON.stringify({
+    if (!localStorage.getItem("insight-guest-plan")) localStorage.setItem("insight-guest-plan", JSON.stringify({
       version: 1, aspiration: "Synthetic goal", currentSkills: "Synthetic skill", horizon: "", occupation: null,
       ratings: {}, action: "", duration: { amount: 6, unit: "months" },
-      roadmap: { skills: [], steps: [{ id: "one", text: "Existing step", at: 1, source: "user" }] },
+      roadmap: { skills: [{ id: "skill", name: "Existing priority", source: "user" }], steps: [{ id: "one", text: "Existing step", at: 1, source: "user" }] },
     }));
     Object.defineProperty(navigator, "gpu", { value: { requestAdapter: async () => ({}) }, configurable: true });
     Object.defineProperty(window, "Worker", { value: class {
@@ -1024,7 +1033,15 @@ test("mobile generation reviews only new steps and keeps existing steps", async 
   await page.route("**/api/auth/session", (route) => route.fulfill({ json: {} }));
   await page.goto("/");
   await page.getByRole("button", { name: "Your plan" }).click();
-  await page.getByRole("button", { name: /Generate My Plan/i }).click();
+  await expect(page.locator(".roadmap-step-toggle strong")).toHaveText(["Existing step"]);
+  await page.getByText("Skills to prioritize").click();
+  await expect(page.getByText("#1 Existing priority")).toBeVisible();
+  await page.getByText("Add a step manually").click();
+  await page.getByLabel("Add your own step").fill("Manual action");
+  await page.getByRole("button", { name: "Add step", exact: true }).click();
+  await expect(page.locator(".roadmap-step-toggle strong")).toHaveText(["Existing step", "Manual action"]);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole("button", { name: "Generate steps with AI" }).click();
   await expect(page.locator(".roadmap-generation-context").getByText("Synthetic goal", { exact: true })).toBeVisible();
   await expect(page.getByText("Personality Assessment", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Download & generate|Generate steps from my profile/ }).click();
@@ -1034,12 +1051,15 @@ test("mobile generation reviews only new steps and keeps existing steps", async 
   expect((await select.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await select.click();
   await page.getByRole("button", { name: "Add 1 step to my roadmap →" }).click();
-  await expect(page.locator(".roadmap-step-toggle strong")).toHaveText(["Existing step", "New action"]);
+  await expect(page.locator(".roadmap-step-toggle strong")).toHaveText(["Existing step", "Manual action", "New action"]);
   await page.getByRole("button", { name: "Continue to final roadmap →" }).click();
-  await expect(page.locator(".roadmap-final-step")).toHaveCount(2);
+  await expect(page.locator(".roadmap-final-step")).toHaveCount(3);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole("button", { name: "Edit roadmap" }).click();
-  await expect(page.locator(".roadmap-step-toggle strong")).toHaveText(["Existing step", "New action"]);
+  await expect(page.locator(".roadmap-step-toggle strong")).toHaveText(["Existing step", "Manual action", "New action"]);
+  await page.reload();
+  await page.getByRole("button", { name: "Your plan" }).click();
+  await expect(page.locator(".roadmap-step-toggle strong")).toHaveText(["Existing step", "Manual action", "New action"]);
 });
 
 test("generation prevents exceeding the saved roadmap limit", async ({ page }) => {
@@ -1065,7 +1085,7 @@ test("generation prevents exceeding the saved roadmap limit", async ({ page }) =
   await page.route("**/api/auth/session", (route) => route.fulfill({ json: {} }));
   await page.goto("/");
   await page.getByRole("button", { name: "Your plan" }).click();
-  await page.getByRole("button", { name: /Generate My Plan/i }).click();
+  await page.getByRole("button", { name: "Generate steps with AI" }).click();
   await page.getByRole("button", { name: /Download & generate|Generate steps from my profile/ }).click();
   await page.getByRole("button", { name: "Select New action" }).click();
   await page.getByRole("button", { name: "Add 1 step to my roadmap →" }).click();
@@ -1099,7 +1119,7 @@ test("step notes do not prevent local roadmap suggestions", async ({ page }) => 
   await page.route("**/api/auth/session", (route) => route.fulfill({ json: {} }));
   await page.goto("/");
   await page.getByRole("button", { name: "Your plan" }).click();
-  await page.getByRole("button", { name: /Generate My Plan/i }).click();
+  await page.getByRole("button", { name: "Generate steps with AI" }).click();
   await page.getByRole("button", { name: /Download & generate|Generate steps from my profile/ }).click();
   await expect(page.getByText("Synthetic suggestion")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-notes-sent-to-worker", "false");

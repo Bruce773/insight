@@ -431,9 +431,11 @@ export function InsightApp() {
         <section className="content step-content plan-page" data-visible={step === "results"} hidden={step !== "results"}>
           {session === "signed-in" && availableDraft && <div className="notice plan-draft-notice"><p>A guest draft is available in this browser. Opening it replaces the plan currently on this page, not your saved plans.</p><button className="text-button" type="button" onClick={() => { loadPlan(availableDraft); setUsingDraft(true); setSaveMessage("Guest draft opened. Save it to your account when ready."); }}>Open guest draft</button>{" · "}<button className="text-button" type="button" onClick={deleteGuestDraft}>Delete browser draft</button></div>}
 
-          <RoadmapPlanner
+          {session !== "checking" && <RoadmapPlanner
+            key={assessmentSession}
             duration={plan.duration}
             roadmap={plan.roadmap ?? emptyRoadmap}
+            hasRoadmap={plan.roadmap !== undefined}
             assessment={plan.assessment}
             aspiration={plan.aspiration}
             currentSkills={plan.currentSkills ?? ""}
@@ -449,7 +451,7 @@ export function InsightApp() {
             }}
             onSetDuration={() => { setTimelineOpen(true); setStep("aspirations"); }}
             onBack={() => setStep("skills")}
-          />
+          />}
 
           <div className="plan-workspace-legacy" style={{marginTop: "40px"}}>
             <div className="plan-save-actions">{session === "signed-in" ? <button className="plan-save-button" onClick={savePlan}>Save my plan</button> : <button type="button" className="plan-save-button" onClick={() => setShowAuthModal(true)}>Sign in to save</button>}</div>

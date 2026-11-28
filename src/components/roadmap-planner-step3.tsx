@@ -19,6 +19,7 @@ export function RoadmapPlannerStep3({
   editTimeline,
   onSetDuration,
   onBack,
+  backLabel,
   onGenerate,
   onViewFinal,
 }: {
@@ -34,6 +35,7 @@ export function RoadmapPlannerStep3({
   editTimeline: boolean;
   onSetDuration: () => void;
   onBack: () => void;
+  backLabel: string;
   onGenerate: () => void;
   onViewFinal: () => void;
 }) {
@@ -41,12 +43,15 @@ export function RoadmapPlannerStep3({
     <div className="roadmap-planner-wrapper">
       <div className="roadmap-planner-step3">
         <div className="eyebrow">04 / YOUR NEXT CHAPTER</div>
-        <h1>Customize your roadmap</h1>
+        <h1>Your roadmap</h1>
         <p className="lead">
-          Drag and drop to reorder, edit timing, add notes, or remove steps. Everything is editable.
+          Add your own steps or use AI for suggestions. Edit your plan whenever you like.
         </p>
 
         <div className="roadmap-planner-editor">
+          <button type="button" className="primary roadmap-generate-button" onClick={onGenerate}>
+            Generate steps with AI
+          </button>
           <div className="roadmap-editor-container">
             <RoadmapBuilder
               duration={duration}
@@ -84,11 +89,8 @@ export function RoadmapPlannerStep3({
           >
             Continue to final roadmap →
           </button>
-          <button type="button" className="text-button" onClick={onGenerate}>
-            Generate more steps
-          </button>
           <button type="button" className="text-button" onClick={onBack}>
-            Back
+            {backLabel}
           </button>
         </div>
       </div>

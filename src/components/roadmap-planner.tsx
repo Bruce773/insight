@@ -13,6 +13,7 @@ export type RoadmapPlannerMode = "generate" | "manual";
 export function RoadmapPlanner({
   duration,
   roadmap,
+  hasRoadmap,
   assessment,
   aspiration,
   currentSkills,
@@ -26,6 +27,7 @@ export function RoadmapPlanner({
 }: {
   duration?: Duration;
   roadmap: Roadmap;
+  hasRoadmap: boolean;
   assessment?: AssessmentResult;
   aspiration: string;
   currentSkills: string;
@@ -37,22 +39,21 @@ export function RoadmapPlanner({
   onSetDuration: () => void;
   onBack: () => void;
 }) {
-  const [mode, setMode] = useState<RoadmapPlannerMode | "final" | null>(null);
+  const [mode, setMode] = useState<RoadmapPlannerMode | "final" | null>(hasRoadmap ? "manual" : null);
   const [visitedGeneration, setVisitedGeneration] = useState(false);
   const [editTimeline, setEditTimeline] = useState(false);
+  const [generationFromChoice, setGenerationFromChoice] = useState(false);
 
   function selectMode(next: RoadmapPlannerMode) {
-    if (next === "generate") setVisitedGeneration(true);
+    if (next === "generate") {
+      setVisitedGeneration(true);
+      setGenerationFromChoice(mode === null);
+    }
     setMode(next);
   }
 
-  if (!mode) {
-    return (
-      <RoadmapPlannerStep1
-        onSelectMode={selectMode}
-        onBack={onBack}
-      />
-    );
+  if (mode === null) {
+    return <RoadmapPlannerStep1 onSelectMode={selectMode} onBack={onBack} />;
   }
 
   return (
@@ -68,7 +69,7 @@ export function RoadmapPlanner({
           occupation={occupation}
           onChange={onChange}
           onSetDuration={onSetDuration}
-          onBack={() => setMode(null)}
+          onBack={() => setMode(generationFromChoice && !hasRoadmap ? null : "manual")}
           onContinue={() => setMode("manual")}
         />
       </div>}
@@ -84,7 +85,8 @@ export function RoadmapPlanner({
         onChangeDuration={onChangeDuration}
         editTimeline={editTimeline}
         onSetDuration={onSetDuration}
-        onBack={() => setMode(null)}
+        onBack={hasRoadmap ? onBack : () => setMode(null)}
+        backLabel={hasRoadmap ? "Back to skills" : "Back"}
         onGenerate={() => selectMode("generate")}
         onViewFinal={() => { setEditTimeline(false); setMode("final"); }}
       />}

@@ -284,7 +284,8 @@ export function RoadmapPlannerStep2({
     <div className="roadmap-planner-wrapper">
       <div className="roadmap-planner-step2">
         <div className="eyebrow">04 / YOUR NEXT CHAPTER</div>
-        <h1>Generate your plan</h1>
+        <h1>Generate step suggestions</h1>
+        <p className="hint">Your current roadmap stays intact. Choose which suggestions to add.</p>
 
         <div className="roadmap-generation-context">
           <h2>We&apos;re analyzing:</h2>
@@ -427,7 +428,7 @@ export function RoadmapPlannerStep2({
         </details>}
         <div className="actions">
           <button type="button" className="text-button" onClick={() => { if (generating) cancel(); onContinue(); }}>Continue manually</button>
-          <button type="button" className="text-button" onClick={onBack}>
+          <button type="button" className="text-button" onClick={() => { if (generating) cancel(); onBack(); }}>
             Back
           </button>
         </div>

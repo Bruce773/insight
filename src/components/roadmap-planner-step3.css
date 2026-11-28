@@ -27,6 +27,10 @@
   gap: 24px;
 }
 
+.roadmap-generate-button {
+  align-self: flex-start;
+}
+
 .roadmap-editor-container {
   display: flex;
   flex-direction: column;
@@ -52,5 +56,9 @@
 
   .roadmap-editor-container {
     padding: 16px;
+  }
+
+  .roadmap-generate-button {
+    align-self: stretch;
   }
 }

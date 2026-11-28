@@ -110,7 +110,7 @@ export function RoadmapBuilder({ duration, roadmap, onChange, onChangeDuration, 
 
   return <section className="roadmap-section" aria-labelledby="roadmap-heading">
     <div className="roadmap-section-heading">
-      <div><div className="eyebrow">YOUR NEXT CHAPTER</div><h2 id="roadmap-heading">Your roadmap</h2></div>
+      <h2 id="roadmap-heading">Your steps</h2>
       {duration && <span className="roadmap-duration">{duration.amount} {duration.unit}</span>}
     </div>
     <p className="roadmap-intro">A plan to revisit, not a prediction. Add the steps that feel right for you.</p>
@@ -140,17 +140,6 @@ export function RoadmapBuilder({ duration, roadmap, onChange, onChangeDuration, 
       }}>Edit timeline →</button> : <button type="button" className="text-button" onClick={onSetDuration}>Set your timeline →</button>}
     </div>}
 
-    {roadmap.steps.length > 0 && <p className="hint">{duration ? `Place steps within your ${duration.amount}-${duration.unit} timeline.` : "Add steps now and choose their timing after setting a duration."} Drag a handle to reorder, or open a step to use the move buttons.</p>}
-    <p className="sr-only" aria-live="polite">{moveMessage}</p>
-    {roadmap.steps.length > 0 ? <ol className="roadmap-list">{roadmap.steps.map((step, index) => <RoadmapStepCard key={step.id} step={step} index={index} count={roadmap.steps.length} duration={duration}
-      dragging={draggingId === step.id} dropPosition={dropTarget?.id === step.id ? dropTarget.position : undefined}
-      onPointerDown={startDrag} onPointerMove={moveDrag} onPointerEnd={endDrag}
-      onUpdate={(update) => updateStep(step.id, update)}
-      onMove={(direction) => {
-        onChange({ ...roadmap, steps: move(roadmap.steps, index, direction) });
-        setMoveMessage(`${step.text.trim() || "Step"} moved to position ${index + direction + 1} of ${roadmap.steps.length}.`);
-      }}
-      onRemove={() => onChange({ ...roadmap, steps: roadmap.steps.filter((item) => item.id !== step.id) })} />)}</ol> : <div className="roadmap-empty"><strong>Your roadmap starts here.</strong><p>Add a step yourself or use local AI to generate suggestions.</p></div>}
     <details className="roadmap-disclosure roadmap-manual-step">
       <summary>Add a step manually</summary>
       <form className="roadmap-add" onSubmit={(event) => {
@@ -166,6 +155,18 @@ export function RoadmapBuilder({ duration, roadmap, onChange, onChangeDuration, 
       <div className="actions"><button className="primary" type="submit" disabled={!stepText.trim() || roadmap.steps.length >= 100 || !Number.isInteger(stepAt) || stepAt < 1 || !!duration && stepAt > duration.amount}>Add step</button></div>
       </form>
     </details>
+
+    {roadmap.steps.length > 0 && <p className="hint">{duration ? `Place steps within your ${duration.amount}-${duration.unit} timeline.` : "Add steps now and choose their timing after setting a duration."} Drag a handle to reorder, or open a step to use the move buttons.</p>}
+    <p className="sr-only" aria-live="polite">{moveMessage}</p>
+    {roadmap.steps.length > 0 ? <ol className="roadmap-list">{roadmap.steps.map((step, index) => <RoadmapStepCard key={step.id} step={step} index={index} count={roadmap.steps.length} duration={duration}
+      dragging={draggingId === step.id} dropPosition={dropTarget?.id === step.id ? dropTarget.position : undefined}
+      onPointerDown={startDrag} onPointerMove={moveDrag} onPointerEnd={endDrag}
+      onUpdate={(update) => updateStep(step.id, update)}
+      onMove={(direction) => {
+        onChange({ ...roadmap, steps: move(roadmap.steps, index, direction) });
+        setMoveMessage(`${step.text.trim() || "Step"} moved to position ${index + direction + 1} of ${roadmap.steps.length}.`);
+      }}
+      onRemove={() => onChange({ ...roadmap, steps: roadmap.steps.filter((item) => item.id !== step.id) })} />)}</ol> : <div className="roadmap-empty"><strong>Your roadmap starts here.</strong><p>Add a step yourself or use local AI to generate suggestions.</p></div>}
 
     <details className="roadmap-disclosure roadmap-priorities">
       <summary>Skills to prioritize <span className="optional">{roadmap.skills.length ? ` · ${roadmap.skills.length} selected` : " · optional"}{roadmap.skills.some((skill) => skill.review) ? " · review needed" : ""}</span></summary>

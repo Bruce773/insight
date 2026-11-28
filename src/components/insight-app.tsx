@@ -76,6 +76,23 @@ function isPlan(value: unknown): value is Plan {
     && (p.assessment === undefined || isAssessmentResult(p.assessment));
 }
 
+function isStepCompleted(stepId: Step, plan: Plan): boolean {
+  switch (stepId) {
+    case "welcome":
+      return true;
+    case "assessment":
+      return plan.assessment !== undefined;
+    case "aspirations":
+      return !!plan.aspiration.trim() || !!plan.occupation;
+    case "skills":
+      return !!plan.currentSkills?.trim() || Object.keys(plan.ratings).length > 0;
+    case "results":
+      return !!plan.roadmap && (plan.roadmap.steps.length > 0 || plan.roadmap.skills.length > 0);
+    default:
+      return false;
+  }
+}
+
 function isWorkStyleRow(value: unknown): value is WorkStyleRow {
   if (!value || typeof value !== "object") return false;
   const row = value as Partial<WorkStyleRow>;
@@ -112,6 +129,7 @@ export function InsightApp() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const modelModalShown = useRef(false);
   const matchRequest = useRef(0);
+  const progressBar = useRef<HTMLDivElement>(null);
   const skills = skillState && plan.occupation && skillState.code === plan.occupation.code ? skillState.items : [];
   const skillMessage = !plan.occupation ? "" : skillState?.code === plan.occupation.code ? skillState.message : "Loading skills…";
   const selectedCategory = aspirationCategories.find((category) => category.name === aspirationCategory);
@@ -187,6 +205,17 @@ export function InsightApp() {
       console.error("Could not check the local model:", error);
     });
   }, []);
+
+  useEffect(() => {
+    const bar = progressBar.current;
+    if (!bar || typeof window === "undefined") return;
+    const activeButton = bar.querySelector('[aria-current="step"]') as HTMLElement | null;
+    if (!activeButton) return;
+    const isMobile = window.innerWidth < 600;
+    if (isMobile) {
+      activeButton.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    }
+  }, [step]);
 
   useEffect(() => {
     if (step !== "aspirations" || !occupationOpen) return;
@@ -328,8 +357,16 @@ export function InsightApp() {
       <main>
         {session === "checking" && <p className="hint" role="status">Checking your session and browser draft…</p>}
         <div inert={session === "checking" ? true : undefined}>
-        <div className="progress" aria-label="Your journey">
-          {steps.map((item, index) => <button key={item.id} className={step === item.id ? "progress-item active" : "progress-item"} aria-current={step === item.id ? "step" : undefined} onClick={() => setStep(item.id)}><span>{index + 1}</span>{item.label}</button>)}
+        <div className="progress" ref={progressBar} aria-label="Your journey">
+          {steps.map((item, index) => {
+            const completed = isStepCompleted(item.id, plan);
+            const isActive = step === item.id;
+            return (
+              <button key={item.id} className={isActive ? "progress-item active" : completed ? "progress-item completed" : "progress-item"} aria-current={isActive ? "step" : undefined} onClick={() => setStep(item.id)}>
+                <span data-completed={completed}>{completed && !isActive ? "✓" : index + 1}</span>{item.label}
+              </button>
+            );
+          })}
         </div>
         {draftMessage && <p className="hint draft-status" role="status">{draftMessage}</p>}
         {session === "guest" && step !== "results" && <div className="draft-controls"><span className="hint">Guest progress is stored on this device.</span> <button className="text-button" type="button" onClick={() => {

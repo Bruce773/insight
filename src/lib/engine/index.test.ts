@@ -10,9 +10,21 @@ import {
   scoreRiasec,
 } from "./index";
 import placeholder from "../../../data/mappings/facet-to-workstyle.json";
-import { scoreAssessment, type AssessmentForm } from "./assessment";
+import { personalityScoreShares, scoreAssessment, type AssessmentForm } from "./assessment";
 
 describe("assessment scoring", () => {
+  it("calculates proportional trait score shares that round to 100", () => {
+    const shares = personalityScoreShares({ a: 1, b: 0.5, c: 0.5, zero: 0 });
+    expect(shares?.map(({ name, percent }) => [name, percent])).toEqual([
+      ["a", 50], ["b", 25], ["c", 25], ["zero", 0],
+    ]);
+    expect(personalityScoreShares({ a: 1, b: 1, c: 1 })?.map((entry) => entry.percent)).toEqual([34, 33, 33]);
+    expect(personalityScoreShares({ a: 0, b: 0 })).toBeNull();
+    expect(personalityScoreShares({})).toBeNull();
+    expect(() => personalityScoreShares({ a: NaN })).toThrow();
+    expect(() => personalityScoreShares({ a: -1 })).toThrow();
+  });
+
   it("normalizes, reverses and aggregates answered personality items with optional norms", () => {
     const result = scorePersonality([
       { id: "a", facet: "order", domain: "conscientiousness" },

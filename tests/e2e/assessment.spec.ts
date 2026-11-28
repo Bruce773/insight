@@ -33,6 +33,75 @@ async function openSkillIdeas(page: Page) {
   await page.getByText("Optional AI skill ideas").click();
 }
 
+test("trait score circle shows relative shares and opens existing details", async ({ page }) => {
+  await page.route("**/api/auth/session", (route) => route.fulfill({ json: {} }));
+  await page.addInitScript(() => {
+    // Synthetic scores for visualization testing, not assessment source material.
+    const scores = { Neuroticism: 1, Extraversion: 0.75, "Openness to Experience": 0.5, Agreeableness: 0.25, Conscientiousness: 0 };
+    const domains = Object.fromEntries(Object.entries(scores).map(([name, score]) => [name, { score, rawScore: 0, count: 4 }]));
+    localStorage.setItem("insight-guest-plan", JSON.stringify({
+      version: 1, aspiration: "", horizon: "", occupation: null, ratings: {}, action: "",
+      assessment: {
+        instrument: "Mini-IPIP", responses: {}, domains,
+        facets: { "Test: Facet": { score: 0.5, rawScore: 3, count: 1 } },
+      },
+    }));
+  });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("/");
+  await expect(page.getByText("Your guest draft was restored from this browser.")).toBeVisible();
+  await page.locator(".progress").getByRole("button", { name: "Assessment" }).click();
+  const content = page.locator('.step-content[data-visible="true"]');
+  const chart = content.locator(".personality-composition");
+  await expect(chart.locator(".composition-legend li")).toHaveText([
+    "Neuroticism40%", "Extraversion30%", "Openness to Experience20%", "Agreeableness10%", "Conscientiousness0%",
+  ]);
+  await expect(content.locator(".trait-card")).toHaveCount(5);
+  await expect(content.getByText("Facet", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  const ring = chart.locator(".composition-ring");
+  await ring.scrollIntoViewIfNeeded();
+  const box = await ring.boundingBox();
+  if (!box) throw new Error("Trait score circle is not visible.");
+  const x = box.x + box.width * (80 + 60 * Math.cos(-Math.PI / 10)) / 160;
+  const y = box.y + box.height * (80 + 60 * Math.sin(-Math.PI / 10)) / 160;
+  await page.mouse.move(x, y);
+  await expect(chart.locator(".composition-center")).toHaveText("40%Neuroticism");
+  await page.mouse.click(x, y);
+  const dialog = page.getByRole("dialog", { name: "Neuroticism" });
+  await expect(dialog.getByText("How you tend to show up")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  const segment = chart.getByRole("button", { name: "Extraversion: 30% of trait score total. Show details" });
+  await segment.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Extraversion" })).toBeVisible();
+  await page.getByRole("button", { name: "Close trait details" }).click();
+  await expect(segment).toBeFocused();
+  await chart.getByRole("button", { name: "Conscientiousness 0%" }).click();
+  await expect(page.getByRole("dialog", { name: "Conscientiousness" })).toBeVisible();
+});
+
+test("trait score circle handles a zero score total", async ({ page }) => {
+  await page.route("**/api/auth/session", (route) => route.fulfill({ json: {} }));
+  await page.addInitScript(() => {
+    localStorage.setItem("insight-guest-plan", JSON.stringify({
+      version: 1, aspiration: "", horizon: "", occupation: null, ratings: {}, action: "",
+      assessment: {
+        instrument: "Mini-IPIP", responses: {},
+        domains: { Neuroticism: { score: 0, rawScore: 4, count: 4 } }, facets: {},
+      },
+    }));
+  });
+  await page.goto("/");
+  await expect(page.getByText("Your guest draft was restored from this browser.")).toBeVisible();
+  await page.locator(".progress").getByRole("button", { name: "Assessment" }).click();
+  const content = page.locator('.step-content[data-visible="true"]');
+  await expect(content.getByText(/no score total to divide into shares/i)).toBeVisible();
+  await expect(content.locator(".trait-card")).toHaveCount(1);
+});
+
 test("imported skills include essential and transferable skills but not knowledge", async ({ request }) => {
   const catalog = await request.get("/api/assessment/catalog?type=occupations&q=15-1252.00");
   test.skip(!catalog.ok(), "A configured O*NET catalog is required.");

@@ -6,6 +6,12 @@ The Personality Insights feature provides users with deeper, research-based expl
 
 ## User Experience
 
+The results also include an interactive trait-score circle alongside the existing charts. Each slice
+uses the domain score divided by the sum of all domain scores; displayed whole percentages are
+rounded to add to 100. These relative shares are not proportions of a person's personality and
+do not replace the independently measured trait scores. When all scores are zero, no shares can
+be calculated. Hover or focus a slice or its legend entry to identify it, and select it for details.
+
 After completing either the Mini-IPIP (Quick) or IPIP-NEO-120 (Full) assessment, users see their personality scores displayed. A new "Show deeper insights" button allows users to expand the view and see:
 
 1. **Trait Interpretations** - What each trait means and how it manifests

@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { getProfileInsight } from "@/lib/engine/personality-insights";
-import type { AssessmentResult } from "@/lib/engine/assessment";
+import { personalityScoreShares, type AssessmentResult } from "@/lib/engine/assessment";
 
 interface PersonalityProfile {
   characteristics: string[];
@@ -13,12 +13,30 @@ interface DetailsModalState {
   trait: string | null;
   characteristics: string[];
   workImplications: string[];
+  score: number | null;
 }
 
+const traitColors: Record<string, string> = {
+  Neuroticism: "#a84d63",
+  Extraversion: "#c17531",
+  "Openness to Experience": "#6a64a2",
+  Agreeableness: "#397d79",
+  Conscientiousness: "#567c39",
+};
+const fallbackColors = ["#a84d63", "#c17531", "#6a64a2", "#397d79", "#567c39"];
+
 export function PersonalityInsightDisplay({ result }: { result: AssessmentResult }) {
-  const [detailsModal, setDetailsModal] = useState<DetailsModalState>({ trait: null, characteristics: [], workImplications: [] });
+  const [detailsModal, setDetailsModal] = useState<DetailsModalState>({ trait: null, characteristics: [], workImplications: [], score: null });
+  const [activeTrait, setActiveTrait] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [gradientId, setGradientId] = useState("");
+  const compositionTitleId = useId();
+  const detailsTitleId = useId();
+  const previousFocus = useRef<HTMLElement | SVGElement | null>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const shares = personalityScoreShares(Object.fromEntries(
+    Object.entries(result.domains).map(([name, domain]) => [name, domain.score])
+  ));
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -27,15 +45,32 @@ export function PersonalityInsightDisplay({ result }: { result: AssessmentResult
   }, []);
 
   const openDetailsModal = (traitName: string, profile: PersonalityProfile) => {
+    if (document.activeElement instanceof HTMLElement || document.activeElement instanceof SVGElement) {
+      previousFocus.current = document.activeElement;
+    }
     setDetailsModal({
       trait: traitName,
       characteristics: profile.characteristics,
       workImplications: profile.workImplications,
+      score: result.domains[traitName].score,
     });
   };
 
+  const openTrait = (name: string, score: number) => {
+    const profile = getProfileInsight(name, score)?.profile;
+    if (profile) {
+      openDetailsModal(name, profile);
+    } else {
+      if (document.activeElement instanceof HTMLElement || document.activeElement instanceof SVGElement) {
+        previousFocus.current = document.activeElement;
+      }
+      setDetailsModal({ trait: name, score, characteristics: [], workImplications: [] });
+    }
+  };
+
   const closeDetailsModal = () => {
-    setDetailsModal({ trait: null, characteristics: [], workImplications: [] });
+    setDetailsModal({ trait: null, characteristics: [], workImplications: [], score: null });
+    previousFocus.current?.focus();
   };
 
   return (
@@ -54,6 +89,77 @@ export function PersonalityInsightDisplay({ result }: { result: AssessmentResult
           Your personality traits show your natural tendencies. These insights help you understand what your responses
           reveal about how you work, interact, and approach challenges.
         </p>
+      </section>
+
+      <section className="personality-composition" aria-labelledby={compositionTitleId}>
+        <h2 id={compositionTitleId}>Your trait scores, together</h2>
+        <p>
+          Each slice is a trait&apos;s score divided by the sum of your trait scores, rounded to make 100%.
+          This is a relative view of your scores, not a measurement of how much of your personality each trait makes up.
+          The individual scores below are measured separately.
+        </p>
+        {shares ? (
+          <div className="composition-layout">
+            <div className="composition-chart">
+              <svg viewBox="0 0 160 160" aria-label="Trait score shares" className="composition-ring">
+                {shares.map((entry, index) => {
+                  const start = shares.slice(0, index).reduce((sum, previous) => sum + previous.share, 0);
+                  if (entry.share === 0) return null;
+                  return (
+                    <circle
+                      key={entry.name}
+                      cx="80" cy="80" r="60" pathLength="100"
+                      fill="none" stroke={traitColors[entry.name] ?? fallbackColors[index % fallbackColors.length]}
+                      strokeWidth="28" strokeDasharray={`${entry.share} ${100 - entry.share}`}
+                      strokeDashoffset={-start} transform="rotate(-90 80 80)"
+                      className="composition-segment" role="button" tabIndex={0}
+                      aria-label={`${entry.name}: ${entry.percent}% of trait score total. Show details`}
+                      onMouseEnter={() => setActiveTrait(entry.name)}
+                      onMouseLeave={() => setActiveTrait(null)}
+                      onFocus={() => setActiveTrait(entry.name)}
+                      onBlur={() => setActiveTrait(null)}
+                      onClick={() => openTrait(entry.name, entry.score)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          openTrait(entry.name, entry.score);
+                        }
+                      }}
+                    >
+                      <title>{entry.name}: {entry.percent}% of trait score total</title>
+                    </circle>
+                  );
+                })}
+              </svg>
+              <div className="composition-center" aria-hidden="true">
+                {activeTrait ? (
+                  <>
+                    <strong>{shares.find((entry) => entry.name === activeTrait)?.percent}%</strong>
+                    <span>{activeTrait}</span>
+                  </>
+                ) : (
+                  <><strong>100%</strong><span>score total</span></>
+                )}
+              </div>
+            </div>
+            <ul className="composition-legend">
+              {shares.map((entry, index) => (
+                <li key={entry.name}>
+                  <button
+                    type="button" onClick={() => openTrait(entry.name, entry.score)}
+                    onMouseEnter={() => setActiveTrait(entry.name)} onMouseLeave={() => setActiveTrait(null)}
+                    onFocus={() => setActiveTrait(entry.name)} onBlur={() => setActiveTrait(null)}
+                  >
+                    <span className="composition-swatch" style={{ backgroundColor: traitColors[entry.name] ?? fallbackColors[index % fallbackColors.length] }} />
+                    <span>{entry.name}</span><strong>{entry.percent}%</strong>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p>There is no score total to divide into shares because all trait scores are zero or unavailable.</p>
+        )}
       </section>
 
       <div className="traits-grid">
@@ -123,8 +229,14 @@ export function PersonalityInsightDisplay({ result }: { result: AssessmentResult
       </div>
 
       {detailsModal.trait && mounted && createPortal(
-        <div className="details-modal-overlay" onClick={closeDetailsModal}>
-          <div className="details-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="details-modal-overlay" onClick={closeDetailsModal} onKeyDown={(event) => {
+          if (event.key === "Escape") closeDetailsModal();
+          if (event.key === "Tab") {
+            event.preventDefault();
+            closeButton.current?.focus();
+          }
+        }}>
+          <div className="details-modal" role="dialog" aria-modal="true" aria-labelledby={detailsTitleId} onClick={(e) => e.stopPropagation()}>
             <div
               style={{
                 display: "flex",
@@ -133,11 +245,14 @@ export function PersonalityInsightDisplay({ result }: { result: AssessmentResult
                 marginBottom: "20px",
               }}
             >
-              <h3 style={{ margin: 0, fontSize: "24px", fontFamily: "Georgia, serif", color: "var(--ink)" }}>
+              <h3 id={detailsTitleId} style={{ margin: 0, fontSize: "24px", fontFamily: "Georgia, serif", color: "var(--ink)" }}>
                 {detailsModal.trait}
               </h3>
               <button
                 onClick={closeDetailsModal}
+                aria-label="Close trait details"
+                autoFocus
+                ref={closeButton}
                 style={{
                   background: "none",
                   border: "none",
@@ -151,6 +266,12 @@ export function PersonalityInsightDisplay({ result }: { result: AssessmentResult
               </button>
             </div>
 
+            {detailsModal.characteristics.length === 0 && detailsModal.score !== null && (
+              <p>
+                Score: {Math.round(detailsModal.score * 100)}%. No additional description is available for this trait.
+              </p>
+            )}
+            {detailsModal.characteristics.length > 0 && <>
             <div style={{ marginBottom: "24px" }}>
               <h4 style={{ fontSize: "14px", fontWeight: "700", color: "var(--ink)", marginBottom: "12px" }}>
                 How you tend to show up
@@ -176,6 +297,7 @@ export function PersonalityInsightDisplay({ result }: { result: AssessmentResult
                 ))}
               </ul>
             </div>
+            </>}
           </div>
         </div>,
         document.body

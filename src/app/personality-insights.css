@@ -16,6 +16,113 @@
   margin: 0;
 }
 
+.personality-composition {
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(220, 229, 218, 0.7);
+  border-radius: 14px;
+  padding: 24px;
+}
+
+.personality-composition h2 {
+  font: 24px Georgia, serif;
+  margin: 0 0 12px;
+}
+
+.personality-composition p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.composition-layout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  flex-wrap: wrap;
+}
+
+.composition-chart {
+  position: relative;
+  width: min(240px, 100%);
+  flex: 0 1 240px;
+}
+
+.composition-ring {
+  display: block;
+  width: 100%;
+}
+
+.composition-segment {
+  cursor: pointer;
+}
+
+.composition-segment:hover,
+.composition-segment:focus-visible {
+  opacity: 0.75;
+  outline: none;
+}
+
+.composition-center {
+  position: absolute;
+  inset: 30%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  color: var(--ink);
+}
+
+.composition-center strong {
+  font-size: 24px;
+}
+
+.composition-center span {
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.composition-legend {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+
+.composition-legend button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.composition-legend button:hover,
+.composition-legend button:focus-visible {
+  background: rgba(237, 245, 230, 0.8);
+}
+
+.composition-legend strong {
+  margin-left: auto;
+}
+
+.composition-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+}
+
 /* Traits Grid with Circular Progress */
 
 .traits-grid {

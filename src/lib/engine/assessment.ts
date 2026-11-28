@@ -29,6 +29,25 @@ export const ASSESSMENT_OPTIONS = [
   { value: 5, label: "Very accurate" },
 ] as const;
 
+export function personalityScoreShares(scores: Record<string, number>) {
+  const entries = Object.entries(scores);
+  if (entries.some(([, score]) => !Number.isFinite(score) || score < 0 || score > 1)) {
+    throw new Error("Personality scores must be between 0 and 1.");
+  }
+  const total = entries.reduce((sum, [, score]) => sum + score, 0);
+  if (total === 0) return null;
+
+  const shares = entries.map(([name, score]) => {
+    const share = score / total * 100;
+    return { name, score, share, percent: Math.floor(share) };
+  });
+  const remaining = 100 - shares.reduce((sum, entry) => sum + entry.percent, 0);
+  const byRemainder = shares.map((entry, index) => ({ index, remainder: entry.share - entry.percent }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (let i = 0; i < remaining; i++) shares[byRemainder[i].index].percent++;
+  return shares;
+}
+
 export function scoreAssessment(form: AssessmentForm, responses: Responses): AssessmentResult {
   const ids = new Set(form.items.map((item) => item.id));
   if (!form.items.length || ids.size !== form.items.length ||

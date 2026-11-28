@@ -372,15 +372,17 @@ export function InsightApp() {
       <header className="topbar">
         <Link className="brand" href="/" aria-label="InSight home"><span className="brand-mark">✳</span> InSight</Link>
         <DownloadProgressIndicator onOpenModal={() => setShowModelModal(true)} />
-        {session !== "checking" && roadmapPlan && (
-          <button type="button" className="primary topbar-roadmap" onClick={() => openRoadmap(roadmapPlan)}>
-            See Your Roadmap
-          </button>
-        )}
-        <nav className="account" aria-label="Account and information">
-          <Link href="/about" target="_blank" rel="noopener noreferrer" aria-label="About InSight (opens in a new tab)">About</Link>
-          {session === "signed-in" ? <><a href="/api/data/export">Export data</a><button type="button" onClick={() => signOut({ redirectTo: "/" })}>Sign out</button></> : <button type="button" className="account-signin" onClick={() => setShowAuthModal(true)}>Sign in</button>}
-        </nav>
+        <div className="topbar-actions">
+          {session !== "checking" && roadmapPlan && (
+            <button type="button" className="topbar-roadmap" onClick={() => openRoadmap(roadmapPlan)}>
+              See Your Roadmap
+            </button>
+          )}
+          <nav className="account" aria-label="Account and information">
+            <Link href="/about" target="_blank" rel="noopener noreferrer" aria-label="About InSight (opens in a new tab)">About</Link>
+            {session === "signed-in" ? <><a href="/api/data/export">Export data</a><button type="button" onClick={() => signOut({ redirectTo: "/" })}>Sign out</button></> : <button type="button" className="account-signin" onClick={() => setShowAuthModal(true)}>Sign in</button>}
+          </nav>
+        </div>
       </header>
       <main>
         {session === "checking" && <p className="hint" role="status">Checking your session and browser draft…</p>}

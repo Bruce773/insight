@@ -21,12 +21,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .topbar { position: sticky; top: 0; z-index: 100; height: 76px; padding: 0 max(6vw, 24px); display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); background: var(--glass-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
 .brand { text-decoration: none; font-size: 24px; font-weight: 700; letter-spacing: -.06em; }
 .brand-mark { color: #699864; margin-right: 5px; font-size: 27px; }
+.topbar-actions { display: flex; align-items: center; gap: 20px; }
 .account { display: flex; gap: 24px; font-size: 14px; font-weight: 600; }
 .account button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .account-signin { transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .account-signin:hover { text-decoration-thickness: 2px; }
 .account-signin:active { opacity: 0.7; }
-.topbar-roadmap { padding: 10px 16px; font-size: 12px; gap: 8px; }
+.topbar-roadmap { 
+  padding: 10px 16px; font-size: 12px; gap: 8px; 
+  border: 0; background: 0; color: var(--ink); display: inline-flex; align-items: center;
+  border-radius: 8px; position: relative; overflow: hidden;
+  background: linear-gradient(135deg, rgba(205, 232, 121, 0.4) 0%, rgba(122, 162, 115, 0.2) 100%);
+  border: 1.5px solid rgba(205, 232, 121, 0.6);
+  font-weight: 600; font-size: 13px; letter-spacing: 0.3px;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+
+.topbar-roadmap:hover {
+  background: linear-gradient(135deg, rgba(205, 232, 121, 0.6) 0%, rgba(122, 162, 115, 0.35) 100%);
+  border-color: rgba(205, 232, 121, 0.8);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(122, 162, 115, 0.2);
+}
+
+.topbar-roadmap:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(122, 162, 115, 0.15);
+}
 main { flex: 1; width: min(1120px, 88%); margin: 0 auto; }
 .progress { position: sticky; top: 76px; z-index: 99; display: flex; align-items: center; gap: 8px; padding: 32px 0; overflow-x: auto; overflow-y: hidden; background: var(--glass-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); border-bottom: 1px solid var(--glass-border); margin: 0 calc(-1 * (100vw - 100%) / 2); padding-left: calc(max(6vw, 24px) + (100vw - 100%) / 2); padding-right: calc(max(6vw, 24px) + (100vw - 100%) / 2); -webkit-overflow-scrolling: touch; }
 .progress-item { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; border: 0; background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #73827a; padding: 6px 14px 6px 8px; font-size: 12px; font-weight: 700; border-radius: 20px; border: 1px solid rgba(220, 229, 218, 0.5); transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
@@ -291,8 +313,9 @@ input:focus, textarea:focus, select:focus {
 }
 
 @media (max-width: 600px) {
-  .topbar { position: relative; min-height: 64px; padding-top: 8px; padding-bottom: 8px; }
-  .topbar-roadmap { padding: 10px 16px; font-size: 12px; gap: 8px; }
+  .topbar { position: relative; min-height: 64px; padding-top: 8px; padding-bottom: 8px; flex-wrap: wrap; }
+  .topbar-actions { width: 100%; order: 2; justify-content: space-between; gap: 12px; margin-top: 8px; }
+  .topbar-roadmap { min-height: 44px; flex: 1 1 auto; justify-content: center; }
   .progress { top: 0; padding-top: 12px; padding-bottom: 12px; }
   .hero, .content { padding-top: 35px; }
   .cards, .summary { grid-template-columns: 1fr; }

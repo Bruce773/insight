@@ -291,6 +291,7 @@ input:focus, textarea:focus, select:focus {
 
 @media (max-width: 600px) {
   .topbar { position: relative; min-height: 64px; padding-top: 8px; padding-bottom: 8px; }
+  .topbar-roadmap { order: 2; flex: 1 0 100%; }
   .progress { top: 0; padding-top: 12px; padding-bottom: 12px; }
   .hero, .content { padding-top: 35px; }
   .cards, .summary { grid-template-columns: 1fr; }

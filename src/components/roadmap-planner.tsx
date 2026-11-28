@@ -14,6 +14,7 @@ export function RoadmapPlanner({
   duration,
   roadmap,
   hasRoadmap,
+  openFinal = false,
   assessment,
   aspiration,
   currentSkills,
@@ -28,6 +29,7 @@ export function RoadmapPlanner({
   duration?: Duration;
   roadmap: Roadmap;
   hasRoadmap: boolean;
+  openFinal?: boolean;
   assessment?: AssessmentResult;
   aspiration: string;
   currentSkills: string;
@@ -39,7 +41,7 @@ export function RoadmapPlanner({
   onSetDuration: () => void;
   onBack: () => void;
 }) {
-  const [mode, setMode] = useState<RoadmapPlannerMode | "final" | null>(hasRoadmap ? "manual" : null);
+  const [mode, setMode] = useState<RoadmapPlannerMode | "final" | null>(openFinal ? "final" : hasRoadmap ? "manual" : null);
   const [visitedGeneration, setVisitedGeneration] = useState(false);
   const [editTimeline, setEditTimeline] = useState(false);
   const [generationFromChoice, setGenerationFromChoice] = useState(false);

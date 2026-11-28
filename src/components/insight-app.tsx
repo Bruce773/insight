@@ -127,12 +127,17 @@ export function InsightApp() {
   const [matching, setMatching] = useState(false);
   const [showModelModal, setShowModelModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [openFinalRoadmap, setOpenFinalRoadmap] = useState(false);
   const modelModalShown = useRef(false);
   const matchRequest = useRef(0);
   const progressBar = useRef<HTMLDivElement>(null);
   const skills = skillState && plan.occupation && skillState.code === plan.occupation.code ? skillState.items : [];
   const skillMessage = !plan.occupation ? "" : skillState?.code === plan.occupation.code ? skillState.message : "Loading skills…";
   const selectedCategory = aspirationCategories.find((category) => category.name === aspirationCategory);
+  const savedRoadmap = saved.map((entry) => entry.payload).find((payload): payload is Plan =>
+    isPlan(payload) && isStepCompleted("results", payload));
+  const roadmapPlan = isStepCompleted("results", plan) ? plan : session === "signed-in" ? savedRoadmap ??
+    (availableDraft && isStepCompleted("results", availableDraft) ? availableDraft : null) : null;
 
   function addAspirationIdea(idea: string) {
     const next = plan.aspiration ? `${plan.aspiration}${plan.aspiration.endsWith("\n") ? "" : "\n"}${idea}` : idea;
@@ -162,7 +167,9 @@ export function InsightApp() {
       if (data?.user) {
         setSession("signed-in");
         setAvailableDraft(draft);
-        getJson("/api/assessment/results").then((result) => setSaved(result.items)).catch(() => { });
+        getJson("/api/assessment/results").then((result) => setSaved(result.items)).catch(() => {
+          setSaveMessage("Saved plans are unavailable. Refresh to try again.");
+        });
       } else {
         setSession("guest");
         if (draft) {
@@ -315,6 +322,7 @@ export function InsightApp() {
     setPlan(payload);
     setDurationUnit(payload.duration?.unit ?? "months");
     setUsingDraft(false);
+    setOpenFinalRoadmap(false);
     setAssessmentSession((session) => session + 1);
     setSaveMessage("Saved plan loaded.");
     setStep("results");
@@ -328,6 +336,7 @@ export function InsightApp() {
       if (session === "guest") {
         setPlan(blankPlan);
         setDurationUnit("months");
+        setOpenFinalRoadmap(false);
         setAssessmentSession((current) => current + 1);
         setStep("welcome");
       }
@@ -335,6 +344,20 @@ export function InsightApp() {
     } catch {
       setDraftMessage("The browser draft could not be deleted.");
     }
+  }
+
+  function openRoadmap(roadmapToOpen: Plan) {
+    if (roadmapToOpen !== plan) {
+      if (JSON.stringify(plan) !== JSON.stringify(blankPlan) &&
+          !window.confirm("Opening this roadmap replaces the plan currently on this page. Continue?")) return;
+      clearMatches();
+      setPlan(roadmapToOpen);
+      setDurationUnit(roadmapToOpen.duration?.unit ?? "months");
+      setUsingDraft(roadmapToOpen === availableDraft);
+    }
+    setOpenFinalRoadmap(true);
+    setAssessmentSession((current) => current + 1);
+    setStep("results");
   }
 
   return (
@@ -349,6 +372,11 @@ export function InsightApp() {
       <header className="topbar">
         <Link className="brand" href="/" aria-label="InSight home"><span className="brand-mark">✳</span> InSight</Link>
         <DownloadProgressIndicator onOpenModal={() => setShowModelModal(true)} />
+        {session !== "checking" && roadmapPlan && (
+          <button type="button" className="primary topbar-roadmap" onClick={() => openRoadmap(roadmapPlan)}>
+            See Your Roadmap
+          </button>
+        )}
         <nav className="account" aria-label="Account and information">
           <Link href="/about" target="_blank" rel="noopener noreferrer" aria-label="About InSight (opens in a new tab)">About</Link>
           {session === "signed-in" ? <><a href="/api/data/export">Export data</a><button type="button" onClick={() => signOut({ redirectTo: "/" })}>Sign out</button></> : <button type="button" className="account-signin" onClick={() => setShowAuthModal(true)}>Sign in</button>}
@@ -356,6 +384,7 @@ export function InsightApp() {
       </header>
       <main>
         {session === "checking" && <p className="hint" role="status">Checking your session and browser draft…</p>}
+        {step !== "results" && saveMessage && <p className="hint" role="status">{saveMessage}</p>}
         <div inert={session === "checking" ? true : undefined}>
         <div className="progress" ref={progressBar} aria-label="Your journey">
           {steps.map((item, index) => {
@@ -473,6 +502,7 @@ export function InsightApp() {
             duration={plan.duration}
             roadmap={plan.roadmap ?? emptyRoadmap}
             hasRoadmap={plan.roadmap !== undefined}
+            openFinal={openFinalRoadmap}
             assessment={plan.assessment}
             aspiration={plan.aspiration}
             currentSkills={plan.currentSkills ?? ""}
@@ -513,7 +543,7 @@ export function InsightApp() {
                 <label htmlFor="action">One next step you want to take</label>
                 <textarea id="action" value={plan.action} maxLength={4000} onChange={(e) => setPlan({ ...plan, action: e.target.value })} placeholder="Write an action that feels useful to you." />
               </details>
-              {session === "signed-in" && <details className="plan-support-disclosure"><summary>Saved plans and account <span className="optional"> · {saved.length} saved</span></summary>{saved.length ? <ul className="saved-list">{saved.map((entry) => <li key={entry.id}><span>{new Date(entry.createdAt).toLocaleString()}</span><button className="text-button" onClick={() => loadPlan(entry.payload)}>Open plan →</button></li>)}</ul> : <p>No saved plans to show.</p>}<p className="hint">You can <a href="/api/data/export">export your data</a> or delete your account and its data below.</p><DeleteAccount onDeleted={() => { clearMatches(); setSession("guest"); setSaved([]); setPlan(blankPlan); setAssessmentSession((session) => session + 1); setStep("welcome"); }} /></details>}
+              {session === "signed-in" && <details className="plan-support-disclosure"><summary>Saved plans and account <span className="optional"> · {saved.length} saved</span></summary>{saved.length ? <ul className="saved-list">{saved.map((entry) => <li key={entry.id}><span>{new Date(entry.createdAt).toLocaleString()}</span><button className="text-button" onClick={() => loadPlan(entry.payload)}>Open plan →</button></li>)}</ul> : <p>No saved plans to show.</p>}<p className="hint">You can <a href="/api/data/export">export your data</a> or delete your account and its data below.</p><DeleteAccount onDeleted={() => { clearMatches(); setSession("guest"); setSaved([]); setPlan(blankPlan); setOpenFinalRoadmap(false); setAssessmentSession((session) => session + 1); setStep("welcome"); }} /></details>}
             </div>
           </div>
         </section>

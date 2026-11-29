@@ -1138,3 +1138,34 @@ test("an unreadable browser draft is not silently overwritten and can be deleted
   expect(await page.evaluate(() => localStorage.getItem("insight-guest-plan"))).toBeNull();
   await expect(page.getByText("The browser draft was deleted.")).toBeVisible();
 });
+
+test("first-time user without aspiration gets helpful error message with back button", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("local-model-download-preference", "declined"));
+  await page.route("**/api/auth/session", (route) => route.fulfill({ json: {} }));
+  await page.goto("/");
+
+  // First-time user: skip aspiration and go directly to plan
+  await page.getByRole("button", { name: "Your plan" }).click();
+  
+  // Click "Generate My Plan"
+  await page.getByRole("button", { name: /Generate My Plan/i }).click();
+  
+  // Should see Step2 (Generate step suggestions)
+  await expect(page.getByRole("heading", { name: "Generate step suggestions" })).toBeVisible();
+  
+  // Try to generate without filling aspiration
+  await page.getByRole("button", { name: /Generate steps from my profile|Download & generate/ }).click();
+  
+  // Should see error message about aspiration
+  await expect(page.getByText("Add an aspiration before generating steps.")).toBeVisible();
+  
+  // Should have a helpful button to go back and add aspiration
+  const helpButton = page.getByRole("button", { name: "Go back to add aspiration →" });
+  await expect(helpButton).toBeVisible();
+  
+  // Click the helpful button
+  await helpButton.click();
+  
+  // Should be taken back to Step1 (Build your roadmap)
+  await expect(page.getByRole("heading", { name: "Build your roadmap" })).toBeVisible();
+});

@@ -412,7 +412,10 @@ export function RoadmapPlannerStep2({
           </div>
         )}
 
-        {error && <div className="notice error-notice" role="alert">{error}</div>}
+        {error && <div className="notice error-notice" role="alert">
+          <p>{error}</p>
+          {error.includes("aspiration") && <button type="button" className="text-button" onClick={() => { if (generating) cancel(); onBack(); }}>Go back to add aspiration →</button>}
+        </div>}
         {message && !generating && <div className="notice info-notice" role="status">{message}</div>}
 
         {(modelCached || confirmRemoval) && <details className="generation-model-settings">
